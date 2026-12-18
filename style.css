@@ -12,3 +12,13 @@ button{cursor:pointer}button:hover{background:#1c4a75}.row{display:flex;gap:8px}
 .hint{opacity:.8;font-size:14px}.ok{color:#7CFC9a}.bad{color:#ff6b6b}
 .hud{display:flex;justify-content:space-between;padding:6px;font-weight:bold}
 canvas{width:100%;border:2px solid #2d5b87;border-radius:8px;background:#04243f}
+
+.acv{display:none}.acv.on{display:flex}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px;font-size:26px}
+.tile b{font-size:16px}.tile small{font-size:12px;opacity:.75}
+.tile.locked{opacity:.4;cursor:not-allowed}.tile.rec{border-color:#ffd166;box-shadow:0 0 10px #ffd16688}
+.primary{background:#1f6f43;border-color:#4caf50}.primary:hover{background:#2a8a55}
+.chart{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:6px}
+.chart button{padding:6px;font-size:14px}.chart b{font-size:20px;color:#ffd166;display:block}
+#lsBar,#tsBar{height:100%;background:#4caf50;width:0;border-radius:4px;transition:width .3s}

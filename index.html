@@ -17,23 +17,100 @@
   </div>
 </section>
 <section id="tutorial" class="screen">
-  <div class="panel">
-    <h2>Signal Academy — <span id="tutStage"></span></h2>
-    <p id="tutBrief"></p>
-    <div class="lampHousing"><div class="lamp" id="tutLamp"></div></div>
-    <div class="big" id="tutLetter"></div>
-    <div class="code" id="tutCode"></div>
-    <div class="row"><button id="tutPlay">🔊 Replay signal</button><button id="tutShow">👁 Reveal</button></div>
-    <input id="tutInput" maxlength="1" placeholder="Type the letter you saw/heard" autocomplete="off">
-    <div id="tutFeedback" aria-live="polite"></div>
-    <div class="progress"><div id="tutBar"></div></div>
-    <h3>Key practice</h3>
-    <p class="hint">Hold <b>SPACE</b> or the key below to transmit. Short = dit, long = dah.</p>
-    <button id="telegraph" class="telegraph">TELEGRAPH KEY</button>
-    <div class="code" id="keyOut"></div><div class="big small" id="keyDecoded"></div>
+  <!-- Academy main menu -->
+  <div class="panel acv" id="acMenu">
+    <h2>⚓ Signal Academy</h2>
+    <p class="hint">Not sure where to begin? Take the placement test and we'll recommend a stage.</p>
+    <div class="grid2">
+      <button class="tile" data-ac="acTest">🧭<b>Placement Test</b><small>Find your level</small></button>
+      <button class="tile" data-ac="acStages">🎖<b>Stage Select</b><small id="acProgress"></small></button>
+      <button class="tile" data-ac="acKey">📟<b>Key Practice</b><small>Send with the telegraph</small></button>
+      <button class="tile" data-ac="acChart">📜<b>Signal Book</b><small>Morse reference chart</small></button>
+    </div>
     <button data-go="menu">⬅ Back to port</button>
   </div>
+
+  <!-- Stage select -->
+  <div class="panel acv" id="acStages">
+    <h2>🎖 Stage Select</h2>
+    <p class="hint">Pass a stage drill (80%+) to unlock the next one. ⭐ = recommended by your placement test.</p>
+    <div id="stageGrid" class="grid2"></div>
+    <button data-ac="acMenu">⬅ Academy menu</button>
+  </div>
+
+  <!-- Lesson (intro → learn → drill → result) -->
+  <div class="panel acv" id="acLesson">
+    <h2 id="lsTitle"></h2>
+    <div id="lsIntro">
+      <p id="lsBrief"></p>
+      <p class="hint">Turn your sound on. Nothing plays until you press a button — take your time.</p>
+      <button id="lsStart" class="primary">▶ Start lesson</button>
+    </div>
+    <div id="lsLearn" hidden>
+      <p class="hint" id="lsLearnStep"></p>
+      <div class="lampHousing"><div class="lamp"></div></div>
+      <div class="big" id="lsLetter"></div><div class="code" id="lsCode"></div>
+      <p class="hint" id="lsMnemonic"></p>
+      <div class="row"><button id="lsPlayLetter">🔊 Play signal</button><button id="lsNextLetter" class="primary">Next ▶</button></div>
+    </div>
+    <div id="lsDrillIntro" hidden>
+      <p>You've seen all the signals. Now the drill: each signal is flashed <b>without</b> the answer. Type the letter you recognise.</p>
+      <button id="lsDrillStart" class="primary">▶ Begin drill</button>
+    </div>
+    <div id="lsDrill" hidden>
+      <p class="hint" id="lsQ"></p>
+      <div class="lampHousing"><div class="lamp"></div></div>
+      <div class="code" id="lsStatus"></div>
+      <input id="lsInput" maxlength="1" placeholder="Type the letter" autocomplete="off">
+      <div id="lsFeedback" aria-live="polite"></div>
+      <div class="row"><button id="lsReplay">🔊 Replay</button><button id="lsNext" class="primary" hidden>Next ▶ (Enter)</button></div>
+    </div>
+    <div id="lsDone" hidden><div id="lsResult"></div>
+      <div class="row"><button id="lsRetry">🔁 Retry stage</button><button id="lsNextStage" class="primary">Next stage ▶</button></div></div>
+    <div class="progress"><div id="lsBar"></div></div>
+    <button id="lsQuit">⬅ Stage select</button>
+  </div>
+
+  <!-- Placement test -->
+  <div class="panel acv" id="acTest">
+    <h2>🧭 Placement Test</h2>
+    <div id="tsIntro">
+      <p>24 signals, getting harder as you go. No hints, no penalties — just answer what you recognise, or press <b>Skip</b> if you don't know it.</p>
+      <p class="hint">Each signal can be replayed twice. The test starts only when you press Start.</p>
+      <button id="tsStart" class="primary">▶ Start test</button>
+    </div>
+    <div id="tsRun" hidden>
+      <p class="hint" id="tsQ"></p>
+      <div class="lampHousing"><div class="lamp"></div></div>
+      <div class="code" id="tsStatus"></div>
+      <input id="tsInput" maxlength="1" placeholder="Type the letter / digit" autocomplete="off">
+      <div class="row"><button id="tsReplay">🔊 Replay (<span id="tsReplays">2</span>)</button><button id="tsSkip">Skip ⏭</button></div>
+      <div class="progress"><div id="tsBar"></div></div>
+    </div>
+    <div id="tsDone" hidden><div id="tsResult"></div>
+      <button id="tsGo" class="primary">Go to recommended stage ▶</button></div>
+    <button data-ac="acMenu">⬅ Academy menu</button>
+  </div>
+
+  <!-- Key practice -->
+  <div class="panel acv" id="acKey">
+    <h2>📟 Key Practice</h2>
+    <p class="hint">Hold <b>SPACE</b> or the key below to transmit. Short = dit, long = dah. Pause to end a letter.</p>
+    <div class="lampHousing"><div class="lamp"></div></div>
+    <button id="telegraph" class="telegraph">TELEGRAPH KEY</button>
+    <div class="code" id="keyOut"></div><div class="big small" id="keyDecoded"></div>
+    <div class="row"><button id="keyClear">🧹 Clear</button><button data-ac="acMenu">⬅ Academy menu</button></div>
+  </div>
+
+  <!-- Chart -->
+  <div class="panel acv" id="acChart">
+    <h2>📜 Signal Book</h2><p class="hint">Tap any signal to see and hear it.</p>
+    <div class="lampHousing"><div class="lamp"></div></div>
+    <div id="chart" class="chart"></div>
+    <button data-ac="acMenu">⬅ Academy menu</button>
+  </div>
 </section>
+
 <section id="lobby" class="screen">
   <div class="panel">
     <h2>Fleet Harbor</h2>

@@ -47,47 +47,164 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 // ===== Screens =====
 const $=id=>document.getElementById(id);
-function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("active",s.id===id));if(id==="tutorial")tutStart();else if(id!=="game")stopMorse()}
+function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("active",s.id===id));stopMorse();if(id==="tutorial")acView("acMenu")}
 document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>show(b.dataset.go));
 const callsign=()=>($("callsign").value.trim()||"SAILOR").toUpperCase();
-(function lampLoop(){paintLamp($("tutLamp"),lampLevel());requestAnimationFrame(lampLoop)})();
+(function lampLoop(){const v=lampLevel();document.querySelectorAll(".acv.on .lamp").forEach(el=>paintLamp(el,v));requestAnimationFrame(lampLoop)})();
 
-// ===== Tutorial (Koch method) =====
+// ===== ACADEMY =====
 const ORDER="ETIANMSURWDKGOHVFLQZXBCJYP0123456789".split("");
-const STAGES=[[0,4],[0,8],[0,14],[0,20],[0,26],[0,36]];
-let tut={stage:0,cur:null,streak:0};
-const tutPool=()=>ORDER.slice(...STAGES[tut.stage]);
-function tutStart(){tut.streak=0;tutNext()}
-function tutNext(){
-  const pool=tutPool();$("tutStage").textContent=`Stage ${tut.stage+1}/${STAGES.length}`;
-  $("tutBrief").textContent=`Recruit, learn the signals: ${pool.join(" ")}. Get 8 in a row to be promoted.`;
-  tut.cur=pool[Math.floor(Math.random()*pool.length)];
-  const fresh=tut.streak<2&&pool.slice(-4).includes(tut.cur);
-  $("tutLetter").textContent=fresh?tut.cur:"?";$("tutCode").textContent=fresh?MORSE[tut.cur]:"";
-  $("tutInput").value="";$("tutBar").style.width=(tut.streak/8*100)+"%";
-  playMorse(tut.cur);
+const STAGES=[
+ {name:"Recruit",     new:"ETIA"},
+ {name:"Seaman",      new:"NMSU"},
+ {name:"Petty Officer",new:"RWDKGO"},
+ {name:"Ensign",      new:"HVFLQZ"},
+ {name:"Lieutenant",  new:"XBCJYP"},
+ {name:"Captain",     new:"0123456789"}];
+STAGES.forEach((st,i)=>st.pool=STAGES.slice(0,i+1).map(x=>x.new).join("").split(""));
+const MNEMO={E:"One quick flash",T:"One long beam",I:"Two quick flashes",A:"A-PART: short then long",N:"NA-vy: long then short",M:"Two long beams",S:"SOS starts with three shorts",U:"U-nder-WAY",O:"Three long — O as in Ocean",R:"ro-TA-tion",W:"the WIND WAVE",D:"DOCK-ing-in",K:"KEEL-a-KEEL",G:"GUN-BOATS-ahoy"};
+const save=JSON.parse(localStorage.getItem("morseAcademy")||'{"unlocked":0,"rec":null,"best":{}}');
+const persist=()=>localStorage.setItem("morseAcademy",JSON.stringify(save));
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const fmt=c=>MORSE[c].replace(/\./g,"•").replace(/-/g,"—");
+
+function acView(id){
+  stopMorse();document.querySelectorAll(".acv").forEach(v=>v.classList.toggle("on",v.id===id));
+  if(id==="acMenu")$("acProgress").textContent=`Unlocked ${save.unlocked+1}/${STAGES.length}`;
+  if(id==="acStages")renderStages();
+  if(id==="acTest")tsReset();
+  if(id==="acChart")renderChart();
 }
-$("tutPlay").onclick=()=>playMorse(tut.cur);
-$("tutShow").onclick=()=>{$("tutLetter").textContent=tut.cur;$("tutCode").textContent=MORSE[tut.cur];tut.streak=0};
-$("tutInput").oninput=e=>{
-  const v=e.target.value.toUpperCase();if(!v)return;
-  if(v===tut.cur){tut.streak++;$("tutFeedback").innerHTML=`<span class=ok>✔ Correct! ${tut.cur} = ${MORSE[tut.cur]}</span>`;
-    if(tut.streak>=8&&tut.stage<STAGES.length-1){tut.stage++;tut.streak=0;$("tutFeedback").innerHTML+=" 🎖 PROMOTED!"}}
-  else{tut.streak=0;$("tutFeedback").innerHTML=`<span class=bad>✘ That was ${tut.cur} (${MORSE[tut.cur]})</span>`}
-  setTimeout(tutNext,900);
+document.querySelectorAll("[data-ac]").forEach(b=>b.addEventListener("click",()=>acView(b.dataset.ac)));
+// Plays after a short "stand by" pause so the learner is ready before the lamp fires
+async function signal(text,statusEl){
+  const tok=playToken;if(statusEl)statusEl.textContent="Stand by…";
+  await sleep(700);if(tok!==playToken)return;
+  if(statusEl)statusEl.textContent="📡 Receiving";
+  const ok=await playMorse(text);if(ok&&statusEl)statusEl.textContent="";
+}
+
+// ---- Stage select ----
+function renderStages(){
+  $("stageGrid").innerHTML=STAGES.map((st,i)=>{
+    const locked=i>save.unlocked,best=save.best[i];
+    return `<button class="tile ${locked?"locked":""} ${save.rec===i?"rec":""}" data-st="${i}" ${locked?"disabled":""}>
+      ${locked?"🔒":save.rec===i?"⭐":best>=80?"✅":"⚓"}<b>${i+1}. ${st.name}</b>
+      <small>${st.new.split("").join(" ")}</small><small>${best!=null?"Best: "+best+"%":locked?"Locked":"Not attempted"}</small></button>`}).join("");
+  $("stageGrid").querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>openLesson(+b.dataset.st));
+}
+
+// ---- Lesson ----
+let LS={};
+const lsPart=p=>["lsIntro","lsLearn","lsDrillIntro","lsDrill","lsDone"].forEach(id=>$(id).hidden=id!==p);
+function openLesson(i){
+  acView("acLesson");LS={stage:i,st:STAGES[i]};
+  $("lsTitle").textContent=`Stage ${i+1}: ${LS.st.name}`;
+  $("lsBrief").innerHTML=`New signals this stage: <b>${LS.st.new.split("").join("  ")}</b><br>
+    First you'll meet each signal one at a time, at your own pace. Then a 15-signal drill mixing in everything you've learned so far.`;
+  $("lsBar").style.width="0";lsPart("lsIntro");
+}
+$("lsStart").onclick=()=>{audio().resume();LS.learnIdx=0;lsPart("lsLearn");showLearn()};
+function showLearn(){
+  const ch=LS.st.new[LS.learnIdx];
+  $("lsLearnStep").textContent=`Signal ${LS.learnIdx+1} of ${LS.st.new.length} — press Play as many times as you like.`;
+  $("lsLetter").textContent=ch;$("lsCode").textContent=fmt(ch);
+  $("lsMnemonic").textContent=MNEMO[ch]?"Memory aid: "+MNEMO[ch]:"";
+  $("lsNextLetter").textContent=LS.learnIdx<LS.st.new.length-1?"Next signal ▶":"I'm ready ▶";
+  $("lsBar").style.width=(LS.learnIdx/LS.st.new.length*30)+"%";
+}
+$("lsPlayLetter").onclick=()=>playMorse(LS.st.new[LS.learnIdx]);
+$("lsNextLetter").onclick=()=>{stopMorse();if(++LS.learnIdx<LS.st.new.length)showLearn();else{lsPart("lsDrillIntro");$("lsBar").style.width="30%"}};
+$("lsDrillStart").onclick=()=>{
+  // 60% new letters, 40% review
+  const nw=LS.st.new.split(""),all=LS.st.pool,q=[];
+  for(let k=0;k<15;k++)q.push(Math.random()<.6||all.length===nw.length?nw[Math.random()*nw.length|0]:all[Math.random()*all.length|0]);
+  Object.assign(LS,{q,idx:0,correct:0,missed:{}});lsPart("lsDrill");drillAsk();
 };
-// Telegraph key — lamp and tone switch together
+function drillAsk(){
+  LS.answered=false;$("lsQ").textContent=`Signal ${LS.idx+1} of ${LS.q.length}`;
+  $("lsInput").value="";$("lsInput").disabled=false;$("lsInput").focus();
+  $("lsFeedback").textContent="";$("lsNext").hidden=true;
+  $("lsBar").style.width=(30+LS.idx/LS.q.length*70)+"%";
+  signal(LS.q[LS.idx],$("lsStatus"));
+}
+$("lsReplay").onclick=()=>signal(LS.q[LS.idx],$("lsStatus"));
+$("lsInput").addEventListener("input",e=>{
+  const v=e.target.value.toUpperCase();if(!v||LS.answered)return;
+  LS.answered=true;e.target.disabled=true;stopMorse();$("lsStatus").textContent="";
+  const ch=LS.q[LS.idx];
+  if(v===ch){LS.correct++;$("lsFeedback").innerHTML=`<span class=ok>✔ Correct — ${ch} ${fmt(ch)}</span>`}
+  else{LS.missed[ch]=(LS.missed[ch]||0)+1;$("lsFeedback").innerHTML=`<span class=bad>✘ You typed ${v}. It was <b>${ch}</b> ${fmt(ch)}</span>`;playMorse(ch)}
+  $("lsNext").hidden=false;$("lsNext").focus();
+});
+$("lsNext").onclick=()=>{if(++LS.idx<LS.q.length)drillAsk();else lessonDone()};
+function lessonDone(){
+  const pct=Math.round(LS.correct/LS.q.length*100),i=LS.stage,pass=pct>=80;
+  save.best[i]=Math.max(save.best[i]||0,pct);if(pass&&i<STAGES.length-1)save.unlocked=Math.max(save.unlocked,i+1);persist();
+  const miss=Object.keys(LS.missed);
+  $("lsResult").innerHTML=`<div class="big small">${pass?"🎖 STAGE PASSED":"⚠ Keep training"}</div>
+    <p>Score: <b>${LS.correct}/${LS.q.length} (${pct}%)</b> — need 80% to advance.</p>
+    ${miss.length?`<p>Review these: ${miss.map(c=>`<b>${c}</b> ${fmt(c)}`).join(" · ")}</p>`:"<p>Flawless signalling, sailor!</p>"}`;
+  $("lsNextStage").hidden=!(pass&&i<STAGES.length-1);$("lsBar").style.width="100%";lsPart("lsDone");
+}
+$("lsRetry").onclick=()=>openLesson(LS.stage);
+$("lsNextStage").onclick=()=>openLesson(LS.stage+1);
+$("lsQuit").onclick=()=>acView("acStages");
+
+// ---- Placement test: 4 signals from each stage's new set, easiest first ----
+let TS={};
+function tsReset(){$("tsIntro").hidden=false;$("tsRun").hidden=true;$("tsDone").hidden=true}
+$("tsStart").onclick=()=>{
+  audio().resume();
+  const q=[];STAGES.forEach((st,i)=>shuffle(st.new.split("")).slice(0,4).forEach(c=>q.push({c,stage:i})));
+  Object.assign(TS,{q,idx:0,score:STAGES.map(()=>0)});
+  $("tsIntro").hidden=true;$("tsRun").hidden=false;tsAsk();
+};
+function tsAsk(){
+  TS.replays=2;TS.locked=false;$("tsReplays").textContent=2;
+  $("tsQ").textContent=`Signal ${TS.idx+1} of ${TS.q.length}`;$("tsBar").style.width=(TS.idx/TS.q.length*100)+"%";
+  $("tsInput").value="";$("tsInput").focus();signal(TS.q[TS.idx].c,$("tsStatus"));
+}
+$("tsReplay").onclick=()=>{if(TS.replays>0){TS.replays--;$("tsReplays").textContent=TS.replays;signal(TS.q[TS.idx].c,$("tsStatus"))}};
+function tsAnswer(v){
+  if(TS.locked)return;TS.locked=true;stopMorse();
+  const it=TS.q[TS.idx];if(v===it.c)TS.score[it.stage]++;
+  setTimeout(()=>{if(++TS.idx<TS.q.length)tsAsk();else tsFinish()},350);
+}
+$("tsInput").addEventListener("input",e=>{const v=e.target.value.toUpperCase();if(v)tsAnswer(v)});
+$("tsSkip").onclick=()=>tsAnswer("");
+function tsFinish(){
+  // Recommended stage = first stage where you got fewer than 3/4 right
+  let rec=TS.score.findIndex(s=>s<3);if(rec<0)rec=STAGES.length-1;
+  save.rec=rec;save.unlocked=Math.max(save.unlocked,rec);persist();TS.rec=rec;
+  $("tsRun").hidden=true;$("tsDone").hidden=false;
+  $("tsResult").innerHTML=`<div class="big small">Rank assigned: ${STAGES[rec].name}</div>
+    <table style="width:100%">${STAGES.map((st,i)=>`<tr><td>${i+1}. ${st.name}</td><td>${"🟢".repeat(TS.score[i])}${"⚪".repeat(4-TS.score[i])}</td><td>${TS.score[i]}/4</td></tr>`).join("")}</table>
+    <p>Recommended start: <b>Stage ${rec+1} — ${STAGES[rec].name}</b>. Stages 1–${rec+1} are now unlocked.</p>`;
+}
+$("tsGo").onclick=()=>openLesson(TS.rec);
+
+// ---- Telegraph key practice ----
 let keyDown=0,keyBuf="",gapT,kO,kG;
 function kDown(){if(keyDown)return;stopMorse();keyDown=performance.now();clearTimeout(gapT);$("telegraph").classList.add("down");
-  const ac=audio();if(ac.state==="suspended")ac.resume();kO=ac.createOscillator();kG=ac.createGain();const n=ac.currentTime;
+  const ac=audio();ac.resume();kO=ac.createOscillator();kG=ac.createGain();const n=ac.currentTime;
   kG.gain.setValueAtTime(0,n);kG.gain.linearRampToValueAtTime(.18,n+.005);kO.frequency.value=650;kO.connect(kG).connect(ac.destination);kO.start();keyLamp=1}
 function kUp(){if(!keyDown)return;const d=performance.now()-keyDown;keyDown=0;const n=audio().currentTime;
   kG.gain.cancelScheduledValues(n);kG.gain.setValueAtTime(kG.gain.value,n);kG.gain.linearRampToValueAtTime(0,n+.005);kO.stop(n+.02);keyLamp=0;
   $("telegraph").classList.remove("down");keyBuf+=d<UNIT*2?".":"-";$("keyOut").textContent=keyBuf;
   gapT=setTimeout(()=>{$("keyDecoded").textContent+=REV[keyBuf]||"?";keyBuf="";$("keyOut").textContent=""},UNIT*5)}
 $("telegraph").addEventListener("pointerdown",kDown);$("telegraph").addEventListener("pointerup",kUp);$("telegraph").addEventListener("pointerleave",kUp);
-document.addEventListener("keydown",e=>{if(e.code==="Space"&&$("tutorial").classList.contains("active")&&document.activeElement!==$("tutInput")){e.preventDefault();kDown()}});
+$("keyClear").onclick=()=>{$("keyDecoded").textContent="";$("keyOut").textContent="";keyBuf=""};
+document.addEventListener("keydown",e=>{if(e.code==="Space"&&$("acKey").classList.contains("on")&&$("tutorial").classList.contains("active")){e.preventDefault();kDown()}
+  if(e.key==="Enter"&&document.activeElement!==$("lsNext")&&!$("lsNext").hidden&&$("acLesson").classList.contains("on")){e.preventDefault();$("lsNext").click()}});
 document.addEventListener("keyup",e=>{if(e.code==="Space")kUp()});
+
+// ---- Chart ----
+function renderChart(){
+  if($("chart").childElementCount)return;
+  $("chart").innerHTML=ORDER.slice().sort().map(c=>`<button data-c="${c}"><b>${c}</b>${fmt(c)}</button>`).join("");
+  $("chart").querySelectorAll("button").forEach(b=>b.onclick=()=>playMorse(b.dataset.c));
+}
 
 // ===== Question bank =====
 const WORDS=["SOS","SHIP","PORT","FLEET","NAVY","SUB","RADAR","SONAR","ANCHOR","DECK","HULL","FIRE","CODE","WAVE","TIDE","MAST","BOW","STERN"];
