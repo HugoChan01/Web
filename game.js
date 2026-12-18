@@ -45,7 +45,7 @@ function paintLamp(el,v){
 // ===== Screens =====
 function show(id){stopMorse();document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("active",s.id===id));if(id==="tutorial")acView("acMenu")}
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>show(b.dataset.go)));
-const callsign=()=>($("callsign").value.trim()||"SAILOR").toUpperCase();
+const callsign=()=>($("callsign").value.trim().replace(/[^a-z0-9 -]/gi, "").slice(0,12)||"SAILOR").toUpperCase();
 
 
 // ===== ACADEMY =====
@@ -170,6 +170,7 @@ $("tsGo").onclick=()=>openLesson(TS.rec);
 // ===== KEY PRACTICE (rebuilt) =====
 // Fixes: pointer capture + touch-action (mobile long-press no longer cancels), focus blur
 // (SPACE no longer re-clicks buttons), timing follows WPM, auto letter/word gaps, live dit/dah meter.
+let challengeToken=0;
 let K={down:0,buf:"",text:"",letterT:null,wordT:null,osc:null,gain:null,mode:"free",target:""};
 const tg=$("telegraph");
 function kPress(){
@@ -209,18 +210,18 @@ document.addEventListener("keydown",e=>{
 });
 document.addEventListener("keyup",e=>{if(e.code==="Space"&&K.down){e.preventDefault();kRelease()}});
 window.addEventListener("blur",kRelease);
-$("keyClear").onclick=()=>{kReset();K.text="";$("keyDecoded").textContent="";$("kChalFb").textContent=""};
+$("keyClear").onclick=()=>{challengeToken++;kReset();K.text="";$("keyDecoded").textContent="";$("kChalFb").textContent=""};
 $("keyBack").onclick=()=>{K.text=K.text.replace(/\s+$/,"").slice(0,-1);$("keyDecoded").textContent=K.text};
-function kMode(m){K.mode=m;$("kmFree").classList.toggle("sel",m==="free");$("kmChal").classList.toggle("sel",m==="chal");$("kChal").hidden=m!=="chal";$("keyClear").click();if(m==="chal")kNewTarget()}
+function kMode(m){challengeToken++;K.mode=m;$("kmFree").classList.toggle("sel",m==="free");$("kmChal").classList.toggle("sel",m==="chal");$("kChal").hidden=m!=="chal";$("keyClear").click();if(m==="chal")kNewTarget()}
 $("kmFree").onclick=()=>kMode("free");$("kmChal").onclick=()=>kMode("chal");
-function kNewTarget(){
+function kNewTarget(){challengeToken++;
   const set=($("kChalSet").value.toUpperCase().replace(/[^A-Z0-9]/g,"")||"ABCDEFGHIJKLMNOPQRSTUVWXYZ").split("");
   K.target=set[Math.random()*set.length|0];$("kTarget").textContent=K.target;$("kTargetCode").textContent=fmt(K.target);
   $("kChalFb").textContent="";
 }
 $("kNewTarget").onclick=kNewTarget;
 function kCheck(ch,raw){
-  if(ch===K.target){$("kChalFb").innerHTML=`<span class=ok>✔ Perfect ${ch} ${fmt(ch)} — next target!</span>`;setTimeout(()=>{kNewTarget();K.text="";$("keyDecoded").textContent=""},900)}
+  if(ch===K.target){$("kChalFb").innerHTML=`<span class=ok>✔ Perfect ${ch} ${fmt(ch)} — next target!</span>`;{const token=challengeToken;setTimeout(()=>{if(token!==challengeToken)return;kNewTarget();K.text="";$("keyDecoded").textContent=""},900)}}
   else $("kChalFb").innerHTML=`<span class=bad>✘ You sent ${fmt2(raw)} (${ch}). Target ${K.target} is ${fmt(K.target)}</span>`;
 }
 
@@ -256,7 +257,9 @@ function makeQ(level){const r=a=>a[Math.random()*a.length|0];
 // ===== Multiplayer via PeerJS =====
 let peer,conns=[],isHost=false,players={},hostConn=null,myId=null;
 const rid=()=>"MORSE-"+Math.random().toString(36).slice(2,7).toUpperCase();
-function renderPlayers(){$("playerList").innerHTML=Object.values(players).map(p=>`<li>⚓ ${p.name}</li>`).join("")}
+function renderPlayers(){renderSafeList("playerList",Object.values(players).map(p=>`⚓ ${p.name}`))}
+function renderSafeList(id,rows){const list=$(id);list.replaceChildren();for(const row of rows){const li=document.createElement("li");li.textContent=row;list.appendChild(li)}}
+const safeName=name=>String(name||"SAILOR").replace(/[^a-z0-9 -]/gi, "").slice(0,12)||"SAILOR";
 function broadcast(m){conns.forEach(c=>c.open&&c.send(m))}
 $("hostBtn").onclick=()=>{
   const code=rid();peer=new Peer(code);isHost=true;G.solo=false;
@@ -274,33 +277,37 @@ $("joinBtn").onclick=()=>{
   peer.on("error",e=>$("roomInfo").textContent="Error: "+e.type);
 };
 function hostHandle(c,m){
-  if(m.t==="join"){players[c.peer]={name:m.name,score:0};renderPlayers();broadcast({t:"players",players})}
-  if(m.t==="answer")judge(c.peer,m.a);
+  if(m.t==="join"){players[c.peer]={name:safeName(m.name),score:0};renderPlayers();broadcast({t:"players",players})}
+  if(m.t==="answer"&&m.round===G.round)judge(c.peer,m.a);
 }
 function clientHandle(m){
   if(m.t==="players"){players=m.players;renderPlayers();renderScores()}
   if(m.t==="round")startRound(m);if(m.t==="hit")onHit(m);if(m.t==="end")endGame(m.players);
 }
-function send(m){isHost?hostHandle({peer:myId},m):hostConn.send(m)}
+function send(m){if(m.t==="answer")m.round=cur.round;if(isHost)hostHandle({peer:myId},m);else if(hostConn?.open)hostConn.send(m)}
 
 // ===== Game logic =====
-let G={round:0,total:10,level:1,q:"",answered:{},start:0,timer:null,solo:false,hp:100};
-$("startBtn").onclick=()=>{G.total=Math.min(30,Math.max(3,+$("rounds").value||10));G.level=+$("level").value;G.round=0;
+let G={round:0,total:10,level:1,q:"",answered:{},start:0,timer:null,nextTimer:null,active:false,deadline:0,solo:false,hp:100};
+function clearRoundTimers(){clearTimeout(G.timer);clearTimeout(G.nextTimer);G.active=false}
+function queueNext(delay){clearTimeout(G.nextTimer);const round=G.round;G.nextTimer=setTimeout(()=>{if(G.round===round)hostNext()},delay)}
+$("startBtn").onclick=()=>{clearRoundTimers();G.total=Math.min(30,Math.max(3,+$("rounds").value||10));G.level=+$("level").value;G.round=0;
   Object.values(players).forEach(p=>p.score=0);broadcast({t:"players",players});hostNext()};
-$("soloBtn").onclick=()=>{audio();isHost=true;G.solo=true;myId="me";players={me:{name:callsign(),score:0}};conns=[];G.total=10;G.level=1;G.round=0;G.hp=100;$("hp").textContent="🏰 Base hull: 100";hostNext()};
+$("soloBtn").onclick=()=>{clearRoundTimers();audio();isHost=true;G.solo=true;myId="me";players={me:{name:callsign(),score:0}};conns=[];G.total=10;G.level=1;G.round=0;G.hp=100;$("hp").textContent="🏰 Base hull: 100";hostNext()};
 function hostNext(){
+  clearRoundTimers();
   if(G.round>=G.total){const m={t:"end",players};broadcast(m);endGame(players);return}
   G.round++;if(G.solo&&G.round>3)G.level=G.round>7?3:2;
-  G.q=makeQ(G.level);G.answered={};
-  const m={t:"round",round:G.round,total:G.total,q:G.q,time:8000+G.q.length*2500};broadcast(m);startRound(m);
+  G.q=makeQ(G.level);G.answered={};G.active=true;
+  const duration=8000+G.q.length*2500;G.start=Date.now();G.deadline=G.start+duration;
+  const m={t:"round",round:G.round,total:G.total,q:G.q,time:duration};broadcast(m);startRound(m);
 }
 function judge(pid,a){
-  if(G.answered[pid]||!players[pid])return;
-  if(a.trim().toUpperCase()!==G.q){sendTo(pid,{t:"hit",ok:false,pid});return}
+  if(!G.active||Date.now()>=G.deadline||G.answered[pid]||!players[pid])return;
+  if(typeof a!=="string"||a.trim().toUpperCase()!==G.q){sendTo(pid,{t:"hit",ok:false,pid});return}
   const rank=Object.keys(G.answered).length;G.answered[pid]=1;
   const pts=Math.max(10,100-rank*25-Math.floor((Date.now()-G.start)/200));
   players[pid].score+=pts;const m={t:"hit",ok:true,pid,name:players[pid].name,pts,players};broadcast(m);onHit(m);
-  if(Object.keys(G.answered).length===Object.keys(players).length){clearTimeout(G.timer);setTimeout(hostNext,1500)}
+  if(Object.keys(G.answered).length===Object.keys(players).length){clearTimeout(G.timer);G.active=false;queueNext(1500)}
 }
 function sendTo(pid,m){if(pid===myId)onHit(m);else conns.find(c=>c.peer===pid)?.send(m)}
 let ship={x:0,sunk:false,speed:1},cur={};
@@ -311,20 +318,21 @@ function startRound(m){
   const loop=()=>playMorse(m.q).then(ok=>{if(ok&&!ship.sunk&&cur===m)setTimeout(()=>{if(!ship.sunk&&cur===m)loop()},700)});
   setTimeout(()=>{if(cur===m)loop()},800);
   if(isHost){clearTimeout(G.timer);G.timer=setTimeout(()=>{
+    if(!G.active)return;G.active=false;
     if(G.solo&&!G.answered.me){G.hp-=20;$("hp").textContent="🏰 Base hull: "+G.hp;if(G.hp<=0)G.round=G.total}
-    const t={t:"hit",ok:false,timeout:true,q:G.q};broadcast(t);onHit(t);setTimeout(hostNext,1800)},m.time)}
+    const t={t:"hit",ok:false,timeout:true,q:G.q};broadcast(t);onHit(t);queueNext(1800)},m.time)}
 }
 function onHit(m){
   if(m.timeout){stopMorse();$("answer").disabled=true;$("gameFeedback").innerHTML=`<span class=bad>💥 Ship broke through! Signal was "${m.q}" (${[...m.q].map(c=>fmt(c)||"/").join(" ")})</span>`;return}
   if(!m.ok){$("gameFeedback").innerHTML=`<span class=bad>✘ Torpedo missed — wrong code, try again!</span>`;return}
   if(m.players)players=m.players;renderScores();
   if(m.pid===myId){ship.sunk=true;stopMorse();$("answer").disabled=true;$("gameFeedback").innerHTML=`<span class=ok>🎯 DIRECT HIT! +${m.pts}</span>`}
-  else $("gameFeedback").innerHTML+=`<br>⚓ ${m.name} hit the target (+${m.pts})`;
+  else {const line=document.createElement("div");line.textContent=`⚓ ${safeName(m.name)} hit the target (+${Number(m.pts)||0})`;$("gameFeedback").appendChild(line)}
 }
 $("answer").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.value.trim()){send({t:"answer",a:e.target.value});e.target.select()}});
-function renderScores(){$("scoreboard").innerHTML=Object.values(players).sort((a,b)=>b.score-a.score).map(p=>`<li>${p.name}: ${p.score}</li>`).join("")}
-function endGame(ps){stopMorse();clearTimeout(G.timer);show("result");
-  $("finalBoard").innerHTML=Object.values(ps).sort((a,b)=>b.score-a.score).map((p,i)=>`<li>${["🥇","🥈","🥉"][i]||"⚓"} ${p.name} — ${p.score}</li>`).join("");G.solo=false}
+function renderScores(){renderSafeList("scoreboard",Object.values(players).sort((a,b)=>b.score-a.score).map(p=>`${p.name}: ${p.score}`))}
+function endGame(ps){stopMorse();clearRoundTimers();show("result");
+  renderSafeList("finalBoard",Object.values(ps).sort((a,b)=>b.score-a.score).map((p,i)=>`${["🥇","🥈","🥉"][i]||"⚓"} ${p.name} — ${p.score}`));G.solo=false}
 
 // ===== Canvas: night harbor =====
 const cv=$("sea"),c2=cv.getContext("2d");let t=0;
