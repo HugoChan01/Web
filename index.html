@@ -8,8 +8,6 @@
 </head>
 <body>
 <header><h1>⚓ SIGNAL STATION</h1><p class="sub">Naval Morse Command</p></header>
-
-<!-- MENU -->
 <section id="menu" class="screen active">
   <div class="panel">
     <label>Callsign <input id="callsign" maxlength="12" placeholder="e.g. FALCON"></label>
@@ -18,20 +16,15 @@
     <button id="soloBtn">🎯 Solo Drill vs. Enemy Fleet</button>
   </div>
 </section>
-
-<!-- TUTORIAL -->
 <section id="tutorial" class="screen">
   <div class="panel">
     <h2>Signal Academy — <span id="tutStage"></span></h2>
     <p id="tutBrief"></p>
-    <div class="lamp" id="tutLamp"></div>
+    <div class="lampHousing"><div class="lamp" id="tutLamp"></div></div>
     <div class="big" id="tutLetter"></div>
     <div class="code" id="tutCode"></div>
-    <div class="row">
-      <button id="tutPlay">🔊 Replay signal</button>
-      <button id="tutShow">👁 Reveal</button>
-    </div>
-    <input id="tutInput" maxlength="1" placeholder="Type the letter you heard" autocomplete="off">
+    <div class="row"><button id="tutPlay">🔊 Replay signal</button><button id="tutShow">👁 Reveal</button></div>
+    <input id="tutInput" maxlength="1" placeholder="Type the letter you saw/heard" autocomplete="off">
     <div id="tutFeedback" aria-live="polite"></div>
     <div class="progress"><div id="tutBar"></div></div>
     <h3>Key practice</h3>
@@ -41,8 +34,6 @@
     <button data-go="menu">⬅ Back to port</button>
   </div>
 </section>
-
-<!-- LOBBY -->
 <section id="lobby" class="screen">
   <div class="panel">
     <h2>Fleet Harbor</h2>
@@ -57,20 +48,16 @@
     <button data-go="menu">⬅ Back</button>
   </div>
 </section>
-
-<!-- GAME -->
 <section id="game" class="screen">
   <div class="hud"><span id="roundInfo"></span><span id="hp">🏰 Base hull: 100</span><span id="timer"></span></div>
   <canvas id="sea" width="800" height="380"></canvas>
   <div class="panel">
-    <p class="hint" id="gameBrief">Enemy ship flashing its ID — decode it and type to lock torpedoes!</p>
+    <p class="hint">Enemy ship flashing its ID — decode it and type to lock torpedoes!</p>
     <input id="answer" placeholder="Decoded signal → ENTER to fire" autocomplete="off">
     <div id="gameFeedback" aria-live="polite"></div>
     <ul id="scoreboard"></ul>
   </div>
 </section>
-
-<!-- RESULT -->
 <section id="result" class="screen">
   <div class="panel"><h2>Battle Report</h2><ol id="finalBoard"></ol>
   <button data-go="menu">⚓ Return to port</button></div>
