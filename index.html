@@ -8,16 +8,18 @@
 </head>
 <body>
 <header><h1>⚓ SIGNAL STATION</h1><p class="sub">Naval Morse Command</p></header>
+
 <section id="menu" class="screen active">
   <div class="panel">
     <label>Callsign <input id="callsign" maxlength="12" placeholder="e.g. FALCON"></label>
     <button data-go="tutorial">📘 Academy (Tutorial)</button>
     <button data-go="lobby">⚔️ Fleet Battle (Multiplayer)</button>
     <button id="soloBtn">🎯 Solo Drill vs. Enemy Fleet</button>
+    <label>Signal speed: <b id="wpmLbl"></b> WPM <input id="wpm" type="range" min="5" max="25" value="13"></label>
   </div>
 </section>
+
 <section id="tutorial" class="screen">
-  <!-- Academy main menu -->
   <div class="panel acv" id="acMenu">
     <h2>⚓ Signal Academy</h2>
     <p class="hint">Not sure where to begin? Take the placement test and we'll recommend a stage.</p>
@@ -30,7 +32,6 @@
     <button data-go="menu">⬅ Back to port</button>
   </div>
 
-  <!-- Stage select -->
   <div class="panel acv" id="acStages">
     <h2>🎖 Stage Select</h2>
     <p class="hint">Pass a stage drill (80%+) to unlock the next one. ⭐ = recommended by your placement test.</p>
@@ -38,7 +39,6 @@
     <button data-ac="acMenu">⬅ Academy menu</button>
   </div>
 
-  <!-- Lesson (intro → learn → drill → result) -->
   <div class="panel acv" id="acLesson">
     <h2 id="lsTitle"></h2>
     <div id="lsIntro">
@@ -71,11 +71,10 @@
     <button id="lsQuit">⬅ Stage select</button>
   </div>
 
-  <!-- Placement test -->
   <div class="panel acv" id="acTest">
     <h2>🧭 Placement Test</h2>
     <div id="tsIntro">
-      <p>24 signals, getting harder as you go. No hints, no penalties — just answer what you recognise, or press <b>Skip</b> if you don't know it.</p>
+      <p>24 signals, getting harder as you go. No hints, no penalties — answer what you recognise, or press <b>Skip</b>.</p>
       <p class="hint">Each signal can be replayed twice. The test starts only when you press Start.</p>
       <button id="tsStart" class="primary">▶ Start test</button>
     </div>
@@ -95,17 +94,31 @@
   <!-- Key practice -->
   <div class="panel acv" id="acKey">
     <h2>📟 Key Practice</h2>
-    <p class="hint">Hold <b>SPACE</b> or the key below to transmit. Short = dit, long = dah. Pause to end a letter.</p>
+    <div class="row tabs"><button id="kmFree" class="sel" type="button">Free send</button><button id="kmChal" type="button">Send challenge</button></div>
+    <div id="kChal" hidden>
+      <p>Transmit: <span class="big small" id="kTarget"></span> <span class="hint" id="kTargetCode"></span></p>
+      <div class="row"><input id="kChalSet" placeholder="Letters to practise (default A–Z)"><button id="kNewTarget" type="button">🎲 New target</button></div>
+      <div id="kChalFb" aria-live="polite"></div>
+    </div>
+    <p class="hint">Hold <b>SPACE</b> (desktop) or press &amp; hold the key (touch). Short press = dit •, long press = dah —.
+      Pause <b id="kGapLbl"></b> to finish a letter; longer to add a space.</p>
     <div class="lampHousing"><div class="lamp"></div></div>
-    <button id="telegraph" class="telegraph">TELEGRAPH KEY</button>
-    <div class="code" id="keyOut"></div><div class="big small" id="keyDecoded"></div>
-    <div class="row"><button id="keyClear">🧹 Clear</button><button data-ac="acMenu">⬅ Academy menu</button></div>
+    <button id="telegraph" class="telegraph" type="button">⬤ TELEGRAPH KEY</button>
+    <div class="meter"><div id="kMeter"></div><span class="mk" id="kMark"></span></div>
+    <p class="hint center">Bar turns <b class="dahc">orange</b> once your press is long enough to count as a dah.</p>
+    <div class="code" id="keyOut">&nbsp;</div>
+    <div class="tape" id="keyDecoded"></div>
+    <div class="row"><button id="keyBack" type="button">⌫ Delete</button><button id="keyClear" type="button">🧹 Clear</button><button data-ac="acMenu">⬅ Academy</button></div>
   </div>
 
-  <!-- Chart -->
+  <!-- Signal book -->
   <div class="panel acv" id="acChart">
-    <h2>📜 Signal Book</h2><p class="hint">Tap any signal to see and hear it.</p>
-    <div class="lampHousing"><div class="lamp"></div></div>
+    <h2>📜 Signal Book</h2>
+    <div class="sticky">
+      <div class="lampHousing sm"><div class="lamp"></div></div>
+      <div><div class="big small" id="cbLetter">—</div><div class="code" id="cbCode">Tap a signal</div></div>
+    </div>
+    <div class="row tabs"><button id="cbLet" class="sel" type="button">A–Z</button><button id="cbNum" type="button">0–9</button><button id="cbStop" type="button">⏹ Stop</button></div>
     <div id="chart" class="chart"></div>
     <button data-ac="acMenu">⬅ Academy menu</button>
   </div>
@@ -125,6 +138,7 @@
     <button data-go="menu">⬅ Back</button>
   </div>
 </section>
+
 <section id="game" class="screen">
   <div class="hud"><span id="roundInfo"></span><span id="hp">🏰 Base hull: 100</span><span id="timer"></span></div>
   <canvas id="sea" width="800" height="380"></canvas>
@@ -135,6 +149,7 @@
     <ul id="scoreboard"></ul>
   </div>
 </section>
+
 <section id="result" class="screen">
   <div class="panel"><h2>Battle Report</h2><ol id="finalBoard"></ol>
   <button data-go="menu">⚓ Return to port</button></div>
